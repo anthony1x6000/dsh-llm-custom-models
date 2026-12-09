@@ -41,9 +41,11 @@ The bundle patch also makes `llm-pi-ai` require the `customModelCatalog` service
 this plugin provides, so the catalog is always described before route resolution
 runs, whatever order the loader mounts rows in.
 
-The plugin reads the catalog from the file the Harness itself loads, so it works
-for a bundle copied into the profile and for one installed from a local
-directory (a linked checkout). It needs no `peerDependencies` entry to do that.
+The plugin reads the pi-ai copy `llm-pi-ai` resolves from its own directory, so
+it works for a bundle copied into the profile and for one installed from a local
+directory (a linked checkout), and a second pi-ai version at the top level is
+never mistaken for the one the routes read. It needs no `peerDependencies` entry
+to do that.
 
 ## Builtins
 
