@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0
+
+- Work when installed from a local directory (a linked checkout) as well as
+  when copied into a profile: the catalog is found by file URL instead of a
+  bare `@earendil-works/pi-ai` import, which the Harness only routes for a
+  linked tree that declares the package as a peer dependency.
+- `override: true` now inherits every field the replacement does not restate,
+  so correcting one capacity no longer drops the model's protocol and endpoint.
+- Declare the DSH runtime range (`engines.dsh`), so the plugin manager refuses an
+  installation on a runtime whose loader or pi-ai layout it was not built for.
+- Log a summary when config describes nothing, and the reason for each skipped
+  entry, instead of reporting success by silence.
+- Leave the `llm-custom-models:` prefix to the logger; the planner reports bare
+  messages.
+- Redraw the icon as 36×36 transparent artwork, as Plugin Manager draws its own
+  tile.
+- Docs: correct the installed `deepseek` endpoint, state that disabling the
+  bundle does not undo descriptions until a restart, and give the exact profile
+  patch path plus uninstall steps.
+
 ## 1.0.0
 
 - Describe models the installed pi-ai catalog predates, straight in that

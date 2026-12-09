@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 
 const root = join(import.meta.dirname, '..')
@@ -21,6 +22,14 @@ test('package.json is a Host-only bundle manifest', () => {
   for (const file of ['index.js', 'lib', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'docs', 'README.md']) {
     assert.ok(manifest.files.includes(file), `files must ship ${file}`)
   }
+})
+
+test('the manifest states the DSH runtime it is built for', () => {
+  // The plugin manager blocks an install when engines.dsh rejects the runtime;
+  // without a range it silently installs where activation ordering changed.
+  const manifest = JSON.parse(read('package.json'))
+  assert.equal(manifest.engines.dsh, '>=0.2.2-rc.5 <0.3.0')
+  assert.equal(typeof manifest.engines.node, 'string')
 })
 
 test('the patch inserts the plugin row and gates llm-pi-ai on its service', () => {
@@ -46,7 +55,11 @@ test('the locale carries plugin-manager metadata in sentence case', () => {
 test('the icon is a small, script-free SVG inside the package', () => {
   const icon = read('icon.svg')
   assert.match(icon.trimStart(), /^<svg\b/)
-  assert.match(icon, /viewBox="0 0 64 64"/)
+  assert.match(icon, /viewBox="0 0 36 36"/)
+  assert.match(icon, /width="36" height="36"/)
+  // Plugin Manager draws the tile; artwork must not ship its own background.
+  assert.equal(/<rect[^>]*x="0"[^>]*y="0"/.test(icon), false)
+  assert.match(icon, /role="img"/)
   assert.equal(/<script/i.test(icon), false)
   assert.ok(statSync(join(root, 'icon.svg')).size < 256 * 1024)
 })
@@ -58,4 +71,16 @@ test('the entry point exports the Host plugin shape', async () => {
   assert.match(source, /export const name = 'llm-custom-models'/)
   assert.match(source, /export async function apply\(ctx, config = \{\}\)/)
   assert.equal(/export const Config/.test(source), false, 'no Config schema: a rejected row must not gate llm-pi-ai')
+})
+
+test('the declared runtime range accepts this Harness and rejects the next minor', { skip: process.env.DSH_INSTALL_DIR === undefined && 'DSH_INSTALL_DIR is not set' }, async () => {
+  const { evaluatePluginCompatibility } = await import(
+    pathToFileURL(join(process.env.DSH_INSTALL_DIR, '..', 'dsh-app-boot', 'lib', 'index.js')).href
+  )
+  const manifest = JSON.parse(read('package.json'))
+  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.2-rc.5'), undefined, 'the current runtime is accepted')
+  assert.deepEqual(
+    evaluatePluginCompatibility({ ...manifest, engines: { ...manifest.engines } }, {}, '0.3.0')?.requirements,
+    { 'engines.dsh': '>=0.2.2-rc.5 <0.3.0' },
+  )
 })

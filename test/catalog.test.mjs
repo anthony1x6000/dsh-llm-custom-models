@@ -274,3 +274,35 @@ test('builtins describe every known listing as a full pi-ai model', () => {
     assert.equal(typeof model.reasoning, 'boolean')
   }
 })
+
+test('override keeps the installed entry fields it does not restate', () => {
+  // The tempting way to correct one field is to write only that field; the
+  // protocol and endpoint must then come from the entry the catalog already has.
+  const installed = installedCatalog([['opencode-go', [{
+    id: 'deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash',
+    api: 'openai-completions',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    contextWindow: 1048576,
+    maxTokens: 64000,
+    input: ['text'],
+    reasoning: true,
+  }]]])
+  const plan = planAdditions({
+    config: { builtins: false, override: true, providers: { 'opencode-go': { models: { 'deepseek-v4.1-flash': { maxTokens: 131072 } } } } },
+    installed,
+  })
+  assert.deepEqual(plan.errors, [])
+  const flash = plan.additions[0].model
+  assert.equal(flash.api, 'openai-completions', 'the installed protocol is inherited')
+  assert.equal(flash.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
+  assert.equal(flash.contextWindow, 1048576)
+  assert.equal(flash.maxTokens, 131072, 'the configured field still wins')
+  assert.equal(flash.name, 'DeepSeek V4.1 Flash')
+  assert.deepEqual(flash.input, ['text'])
+})
+
+test('planner messages leave the package prefix to the logger', () => {
+  const plan = planAdditions({ config: { nope: true }, installed: opencodeGoCatalog() })
+  assert.equal(plan.errors[0].message, 'unknown option "nope"; expected builtins, override, providers')
+})
