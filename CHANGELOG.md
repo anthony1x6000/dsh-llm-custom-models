@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- Resolve the catalog from the directory `llm-pi-ai` resolves it in, so a
+  second pi-ai version installed at the top level cannot receive descriptions
+  that nothing reads.
+
 ## 1.1.0
 
 - Work when installed from a local directory (a linked checkout) as well as

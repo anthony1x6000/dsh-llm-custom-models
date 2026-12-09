@@ -69,6 +69,30 @@ test('a linked checkout finds the installation catalog, not one under the checko
   assert.deepEqual(candidates, [installation.url])
 })
 
+test('the copy llm-pi-ai resolves wins over a different one at the top level', () => {
+  // llm-pi-ai resolves pi-ai from its own directory. When its dependency is
+  // nested there, a top-level pi-ai can be a second, different version; writing
+  // into that one would describe a catalog nothing reads.
+  const modules = join(scratch, 'nested', 'node_modules')
+  const nested = join(modules, '@deepseek-ai', 'dsh-llm-pi-ai', 'node_modules', '@earendil-works', 'pi-ai', 'dist', 'models.generated.js')
+  const topLevel = join(modules, '@earendil-works', 'pi-ai', 'dist', 'models.generated.js')
+  for (const file of [nested, topLevel]) {
+    mkdirSync(join(file, '..'), { recursive: true })
+    writeFileSync(file, 'export const MODELS = {}\n')
+  }
+  const installDir = join(modules, '@deepseek-ai', 'dsh')
+  mkdirSync(installDir, { recursive: true })
+  const candidates = generatedCatalogCandidates({
+    // A resolver that would hand back the top-level copy, as a profile-scoped
+    // resolver does when two versions exist.
+    resolve: () => pathToFileURL(topLevel).href,
+    installDir,
+    moduleUrl: undefined,
+  })
+  assert.equal(candidates[0], pathToFileURL(nested).href, 'the consumer\'s own copy is authoritative')
+  assert.ok(candidates.includes(pathToFileURL(topLevel).href), 'the top-level copy stays a fallback')
+})
+
 test('a copied profile install is found by walking up from the module', () => {
   const modules = join(scratch, 'profile', 'node_modules')
   const installed = join(modules, '@earendil-works', 'pi-ai', 'dist', 'models.generated.js')
