@@ -180,9 +180,10 @@ of passing silently.
 ## Verify it works
 
 1. **Plugins** lists a row titled "Custom model catalog" with this bundle's icon.
-2. The model picker for `opencode-go` offers *Muse Ember 1.1 Free*.
-3. The Harness log contains `llm-custom-models: described 1 model(s) …` (or `2`
-   when both opencode providers are configured).
+2. The model picker for `opencode-go` offers *Muse Ember 1.1 Free* (a route
+   that pins its own `models:` list offers only those ids).
+3. The Harness log contains `llm-custom-models: described 2 model(s) …` — one
+   for each opencode provider the installed catalog ships.
 4. Re-check the `llm-pi-ai` config that produced the original error: the entry
    now resolves, and `muse-ember-1.1-free` can be selected or sent directly.
 
