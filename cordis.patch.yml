@@ -1,0 +1,34 @@
+# The custom-model-catalog bundle: two rows that make one promise.
+#
+# `llm-pi-ai` resolves every route model's wire protocol, endpoint, and
+# capacities from the installed pi-ai catalog. This plugin describes models
+# that catalog predates, and the `inject` below makes llm-pi-ai wait for the
+# service that proves the description is in place, whatever order the loader
+# mounts rows in.
+#
+# Because that dependency is required at the loader level, disable or remove the
+# whole bundle rather than only the `llm-custom-models` row; a profile that keeps
+# the dependency without this plugin leaves every llm-pi-ai route pending.
+
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  inject:
+    - customModelCatalog
+
+- insert:
+    - id: llm-custom-models
+      name: 'dsh-llm-custom-models'
+      # Describe extra models under `config.providers`; the shape and examples
+      # are in README.md and docs/EXAMPLES.md. The shipped builtins already
+      # cover Muse Ember 1.1 Free on opencode-go and opencode.
+      #
+      # config:
+      #   providers:
+      #     opencode-go:
+      #       api: openai-responses
+      #       baseUrl: https://opencode.ai/inference/go/openai/v1
+      #       models:
+      #         next-model-free:
+      #           name: Next Model Free
+      #           contextWindow: 1048576
+      #           maxTokens: 270000
