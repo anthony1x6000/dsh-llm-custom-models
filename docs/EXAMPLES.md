@@ -1,8 +1,9 @@
 # Configuration examples
 
-Every example is the `config` of the `llm-custom-models` row in
-`cordis.patch.yml`. A user patch layer replaces the bundle row's whole
-`config`, so restate `builtins` when you turn it off.
+Every example is the `config` of the `llm-custom-models` row in the profile's
+`cordis.patch.yml` (`~/.dsh/profiles/<profile>/cordis.patch.yml`). Add your own
+row that targets that id, then restart the Harness. A user patch layer replaces
+the bundle row's whole `config`, so restate `builtins` when you turn it off.
 
 ## One model with an explicit protocol
 
@@ -61,12 +62,14 @@ endpoint, neither `api` nor `baseUrl` is needed:
           deepseek-next: {}
 ```
 
-`deepseek-next` inherits `openai-completions` and `https://api.deepseek.com/v1`
+`deepseek-next` inherits `openai-completions` and `https://api.deepseek.com`
 from the route's installed models.
 
 ## Correcting an entry the installed catalog already lists
 
-`override: true` replaces the catalog entry instead of skipping the id. Use it
+`override: true` replaces the catalog entry instead of skipping the id. Fields
+you do not restate are inherited from the entry being replaced, so correcting
+one capacity does not require repeating the protocol and endpoint. Use it
 sparingly: it shadows upstream data until the plugin is disabled.
 
 ```yaml
@@ -81,7 +84,10 @@ sparingly: it shadows upstream data until the plugin is disabled.
             maxTokens: 131072
 ```
 
-## Refusing everything but your own list
+## Turning off the shipped builtins
+
+`builtins: false` stops the shipped descriptions; it does not remove models the
+installed catalog already serves. The route keeps serving those.
 
 ```yaml
 - id: llm-custom-models
@@ -109,4 +115,5 @@ applies. Common messages:
 | `needs a baseUrl` | The route's installed models disagree on the endpoint; set `baseUrl` explicitly. |
 | `is not in the installed pi-ai catalog` | The route is hand-declared; declare it in `llm-pi-ai`'s `providers` with its `api`, `baseURL`, and `models` instead. |
 | `input must be a subset of text, image` | Modalities are `text` and `image` only. |
-| `already in the installed catalog` | Informational: `override: true` shadows it. |
+| `already in the installed catalog` | Informational: the id is described already; `override: true` replaces it. |
+| `nothing to describe; N model(s) are already in the installed catalog` | The whole config changed nothing. Expected when the builtins are already active or described upstream. |

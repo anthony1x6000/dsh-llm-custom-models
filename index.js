@@ -22,7 +22,7 @@
  * @module dsh-llm-custom-models
  */
 
-import { injectAdditions, isVisible, planAdditions, SERVICE } from './lib/catalog.js'
+import { injectAdditions, planAdditions, SERVICE } from './lib/catalog.js'
 import { loadCatalog } from './lib/runtime.js'
 
 export const name = 'llm-custom-models'
@@ -48,16 +48,21 @@ export async function apply(ctx, config = {}) {
   try {
     const catalog = await loadCatalog()
     report.source = catalog.source
+    // The same object `llm-pi-ai` reads: writing here changes what routes serve.
+    const modelsOf = (provider) => Object.values(catalog.models[provider] ?? {})
     const installed = {
-      // Chat catalog routes only: a provider listed for images alone cannot
-      // serve a chat request, so describing chat models on it would mislead.
-      providerIds: () => Object.keys(catalog.models).filter((provider) => catalog.providers.getBuiltinModels(provider).length > 0),
-      models: (provider) => catalog.providers.getBuiltinModels(provider),
+      // Chat catalog routes only: a provider the catalog ships for images alone
+      // cannot serve a chat request, so describing chat models on it would mislead.
+      providerIds: () => Object.keys(catalog.models).filter((provider) => modelsOf(provider).length > 0),
+      models: modelsOf,
     }
     const plan = planAdditions({ config, installed })
     report.errors.push(...plan.errors)
     report.skipped.push(...plan.skipped)
     for (const { message } of plan.errors) logger?.warn?.(`llm-custom-models: ${message}`)
+    for (const { provider, model, reason } of plan.skipped) {
+      logger?.debug?.(`llm-custom-models: skipped ${provider}/${model}: ${reason}`)
+    }
     const written = injectAdditions(catalog.models, plan)
     report.additions.push(...plan.additions)
     if (written > 0) {
@@ -65,16 +70,13 @@ export async function apply(ctx, config = {}) {
         `llm-custom-models: described ${written} model(s) the installed pi-ai catalog does not ship`
         + ` (${plan.additions.map(({ provider, model }) => `${provider}/${model.id}`).join(', ')})`,
       )
+    } else if (plan.skipped.length > 0) {
+      // Silence here would read as success for config that changes nothing.
+      logger?.info?.(
+        `llm-custom-models: nothing to describe; ${plan.skipped.length} model(s) are already in the installed catalog`,
+      )
     }
-    // Two pi-ai copies would make the mutation invisible to llm-pi-ai; say so
-    // instead of leaving a model that looks configured but is never served.
-    for (const { provider, model } of plan.additions) {
-      if (isVisible(catalog.providers, provider, model.id)) continue
-      const message = `model "${model.id}" on provider "${provider}" landed in a different pi-ai copy than`
-        + ' llm-pi-ai reads; install this bundle where llm-pi-ai resolves its dependencies'
-      report.errors.push({ provider, model: model.id, message })
-      logger?.error?.(`llm-custom-models: ${message}`)
-    }
+    logger?.debug?.(`llm-custom-models: catalog read from ${catalog.source}`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     report.errors.push({ message })

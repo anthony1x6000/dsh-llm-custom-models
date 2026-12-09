@@ -41,6 +41,10 @@ The bundle patch also makes `llm-pi-ai` require the `customModelCatalog` service
 this plugin provides, so the catalog is always described before route resolution
 runs, whatever order the loader mounts rows in.
 
+The plugin reads the catalog from the file the Harness itself loads, so it works
+for a bundle copied into the profile and for one installed from a local
+directory (a linked checkout). It needs no `peerDependencies` entry to do that.
+
 ## Builtins
 
 Shipped descriptions, taken from the model's pi.dev catalog page:
@@ -55,17 +59,18 @@ become inert after a pi-ai upgrade ships the model.
 
 ## Install
 
-From the Harness **Plugins** page, **Add plugin**, and either point it at a
-local checkout (a local directory install links the checkout) or install the
+From the Harness **Plugins** page, choose **Add plugin**, and either point it at
+a local checkout (a local directory install links the checkout) or install the
 published bundle:
 
 ```sh
 dsh plugin --profile web add github:anthony1x6000/dsh-llm-custom-models#main
 ```
 
-Restart the Harness after enabling the bundle. The row's dependency on the
-catalog service is evaluated at activation, so a running `llm-pi-ai` needs one
-activation cycle to start after the catalog is described.
+The page then lists one bundle row, **Custom model catalog**. Enable it if the
+page offers **Enable now**, then **restart DSH**: the bundle's patch
+makes `llm-pi-ai` wait for this plugin's service at activation, so a Harness
+that was already running needs one boot cycle with the plugin in place.
 
 > **Disable the bundle, not the row.** The bundle patch makes `llm-pi-ai` require
 > this plugin's `customModelCatalog` service. Disabling only the
@@ -73,17 +78,35 @@ activation cycle to start after the catalog is described.
 > `llm-pi-ai` stays pending with no model routes. Removing or disabling the
 > whole bundle removes the requirement with it.
 
+> **Turning it off is not instant.** Descriptions are written into pi-ai's
+> in-memory catalog for the current process. Disabling the bundle stops new
+> writes, but models it already described stay selectable until the Harness
+> restarts; after a restart without the bundle they are gone.
+
+## Uninstall
+
+Remove the bundle on the **Plugins** page, then restart:
+
+```sh
+dsh plugin --profile web remove dsh-llm-custom-models
+```
+
+Nothing is written to the pi-ai package on disk, so the restart is the whole
+cleanup. Your own `config` in the profile patch is yours to delete separately.
+
 ## Configure
 
-The plugin row's `config` lives in your profile's `cordis.patch.yml` (or the
-bundle's own patch):
+The row's `config` lives in your profile's patch file,
+`~/.dsh/profiles/<profile>/cordis.patch.yml` (for the `web` profile:
+`~/.dsh/profiles/web/cordis.patch.yml`). Add your own row that targets the
+bundle's row id, and restart DSH to apply it:
 
 ```yaml
 - id: llm-custom-models
   name: 'dsh-llm-custom-models'
   config:
     builtins: true      # ship the known gaps above (default true)
-    override: false     # true: shadow a model the installed catalog already lists
+    override: false     # true: replace a model the installed catalog already lists
     providers:
       opencode-go:
         # Defaults for every model below; each entry may override any field.
@@ -98,9 +121,15 @@ bundle's own patch):
             name: Next Model Free
 ```
 
+Editing the bundle's own `cordis.patch.yml` also works, but an upgrade replaces
+it; a row in your profile patch survives.
+
 Precedence per field: the **model entry**, then the **builtin** for that id,
-then the **provider block**, then the installed catalog when it leaves exactly
-one answer. More examples are in [docs/EXAMPLES.md](docs/EXAMPLES.md).
+then the **provider block**, then — only with `override: true` — the catalog
+entry being replaced, then the route's installed models when they leave exactly
+one answer. So an override that corrects `maxTokens` keeps the protocol,
+endpoint, and other capacities of the entry it replaces. More examples are in
+[docs/EXAMPLES.md](docs/EXAMPLES.md).
 
 ### Provider block and model entry fields
 
@@ -112,17 +141,28 @@ one answer. More examples are in [docs/EXAMPLES.md](docs/EXAMPLES.md).
 | `input` | `[text, image]` subset. Omitted keeps the route's `defaultInput` (`text`). |
 | `reasoning` | `true`/`false`. `false` is the resolver default. |
 | `thinkingLevelMap` | Map `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` to a wire value, or `null` for unsupported. |
-| `cost`, `compat`, `headers`, `inputLimits` | Passed through to the catalog entry as written. |
+| `cost`, `compat`, `headers`, `inputLimits` | Passed through to the catalog entry as written (merged over the replaced entry for an override). |
 | `name` | Display name; defaults to the model id. |
 
 Config mistakes never break the Harness: every unusable entry is logged
 (`llm-custom-models: …`) and skipped, and the plugin still provides its service
-so `llm-pi-ai` activates normally.
+so `llm-pi-ai` activates normally. A config that describes nothing logs
+`nothing to describe; N model(s) are already in the installed catalog` instead
+of passing silently.
 
 ## Limitations
 
-- **Host-only.** Configuration is YAML in the plugin row; there is no editor on
-  the Models page.
+- **Host-only.** Configuration is YAML in the plugin row; there is no editor for
+  it on the Models page.
+- **The Models page shows the result, not this config.** The page can list the
+  described models and add them to a route, but an entry it writes is a plain
+  `models:` item with no `api` and no `baseURL`. Such an entry resolves only
+  while this plugin describes that id — that is the point of the plugin, but it
+  also means the entry does not stand on its own after the bundle is removed.
+  Use the YAML row when the description has to outlive the plugin's config.
+- **A route that pins `models:` lists only those ids.** The description makes
+  those ids resolvable; it does not add every described model to every route.
+  A route without a `models:` list shows everything its catalog serves.
 - **Catalog routes only.** A provider the installed pi-ai catalog does not ship
   (a gateway, a self-hosted server) is already fully declarable in `llm-pi-ai`
   with a route `api`, `baseURL`, and `models`; this plugin reports that instead
@@ -141,7 +181,8 @@ so `llm-pi-ai` activates normally.
 
 1. **Plugins** lists a row titled "Custom model catalog" with this bundle's icon.
 2. The model picker for `opencode-go` offers *Muse Ember 1.1 Free*.
-3. The Harness log contains `llm-custom-models: described 2 model(s) …`.
+3. The Harness log contains `llm-custom-models: described 1 model(s) …` (or `2`
+   when both opencode providers are configured).
 4. Re-check the `llm-pi-ai` config that produced the original error: the entry
    now resolves, and `muse-ember-1.1-free` can be selected or sent directly.
 
@@ -151,8 +192,12 @@ so `llm-pi-ai` activates normally.
 npm test
 ```
 
-The integration test file runs against the installed Harness when
-`DSH_INSTALL_DIR` is set (it always is inside a Harness process); otherwise it is
-skipped. It reproduces the reported `needs an api` failure with the real
-installed `llm-pi-ai` resolver, then asserts the same resolver serves the model
-after the catalog is described.
+`node --test test/*.test.mjs` runs the same suite when npm is not installed.
+
+The integration and live-boot tests run against the installed Harness when
+`DSH_INSTALL_DIR` is set (it always is inside a Harness process); otherwise they
+are skipped. They reproduce the reported `needs an api` failure with the real
+installed `llm-pi-ai` resolver, then assert the same resolver serves the model
+after the catalog is described — once with the bundle copied into a profile-like
+`node_modules`, once with it linked from a checkout, which is the install shape
+where a bare pi-ai import would not resolve at all.

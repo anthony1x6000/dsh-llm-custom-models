@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Custom model catalog",
-    "description": "Describes models the installed pi-ai catalog predates — such as opencode-go \"muse-ember-1.1-free\" — before llm-pi-ai resolves routes, so they resolve with their real protocol, endpoint, and limits instead of failing with \"needs an api\". Add your own under this row's config.providers; a shipped builtin already covers Muse Ember 1.1 Free on opencode-go and opencode. Turning the bundle off removes the descriptions again."
+    "description": "Describes models the installed pi-ai catalog predates — such as opencode-go \"muse-ember-1.1-free\" — before llm-pi-ai resolves routes, so they resolve with their real protocol, endpoint, and limits instead of failing with \"needs an api\". Add your own under this row's config.providers; a shipped builtin already covers Muse Ember 1.1 Free on opencode-go and opencode. llm-pi-ai now requires this plugin, so disable the whole bundle rather than only this row, and restart to undo descriptions."
   }
 }

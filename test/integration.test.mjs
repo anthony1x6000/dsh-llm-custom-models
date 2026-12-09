@@ -136,3 +136,20 @@ test('the installed resolver reports deferred diagnostics instead of throwing', 
   assert.equal(deferred.models.length, 0)
   assert.match([...deferred.modelErrors.values()][0], /needs an api/)
 })
+
+test('an override that restates one capacity keeps the installed protocol', { skip: root === undefined && 'DSH_INSTALL_DIR is not set' }, async () => {
+  const { resolveRouteModels } = await loadInstalledResolver()
+  const { all, models } = await loadPiAi()
+  const installed = { providerIds: () => ['opencode-go'], models: (provider) => all.getBuiltinModels(provider) }
+  const plan = planAdditions({
+    config: { builtins: false, override: true, providers: { 'opencode-go': { models: { 'deepseek-v4.1-flash': { maxTokens: 131072 } } } } },
+    installed,
+  })
+  assert.deepEqual(plan.errors, [])
+  injectAdditions(models, plan)
+  const resolved = resolveRouteModels(request({ models: [{ id: 'deepseek-v4.1-flash' }] }))
+  const flash = resolved.models[0]
+  assert.equal(flash.api, 'openai-completions', 'the installed protocol survives an override that omits it')
+  assert.equal(flash.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
+  assert.equal(flash.maxTokens, 131072)
+})
