@@ -57,7 +57,9 @@ Shipped descriptions, taken from the model's pi.dev catalog page:
 | `opencode` | `muse-ember-1.1-free` | `openai-responses` | `https://opencode.ai/inference/openai/v1` | 1,048,576 | 270,000 | text, image | yes |
 
 A builtin whose id the installed catalog already lists is skipped, so these
-become inert after a pi-ai upgrade ships the model.
+become inert after a pi-ai upgrade ships the model. pi-ai 1.10 already ships
+both, so on a current Harness the plugin describes nothing until you add a
+model of your own through `providers` (see [Configure](#configure)).
 
 ## Install
 
@@ -184,8 +186,10 @@ of passing silently.
 1. **Plugins** lists a row titled "Custom model catalog" with this bundle's icon.
 2. The model picker for `opencode-go` offers *Muse Ember 1.1 Free* (a route
    that pins its own `models:` list offers only those ids).
-3. The Harness log contains `llm-custom-models: described 2 model(s) …` — one
-   for each opencode provider the installed catalog ships.
+3. With the shipped builtins already present in pi-ai 1.10, the Harness log
+   contains `llm-custom-models: nothing to describe; 2 model(s) are already in
+   the installed catalog`. Point `providers` at a model your pi-ai release
+   predates and the log lists what it described instead.
 4. Re-check the `llm-pi-ai` config that produced the original error: the entry
    now resolves, and `muse-ember-1.1-free` can be selected or sent directly.
 

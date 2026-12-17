@@ -74,7 +74,23 @@ const routeConfig = {
   providers: {
     'opencode-go': {
       apiKeyEnv: 'OPENCODE_GO_API_KEY',
-      models: [{ id: 'muse-ember-1.1-free' }],
+      models: [{ id: 'muse-ember-1.2-free' }],
+    },
+  },
+}
+
+/** How a user describes a model newer than the installed pi-ai catalog. */
+const describeConfig = {
+  providers: {
+    'opencode-go': {
+      api: 'openai-responses',
+      baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+      input: ['text', 'image'],
+      reasoning: true,
+      thinkingLevelMap: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+      contextWindow: 1_048_576,
+      maxTokens: 270_000,
+      models: { 'muse-ember-1.2-free': { name: 'Muse Ember 1.2 Free' } },
     },
   },
 }
@@ -96,7 +112,7 @@ async function bootProductionShape(fixture) {
     inject: ['customModelCatalog'],
     config: routeConfig,
   })
-  await loader.create({ id: 'llm-custom-models', name: 'dsh-llm-custom-models' })
+  await loader.create({ id: 'llm-custom-models', name: 'dsh-llm-custom-models', config: describeConfig })
   await loader.await()
   return ctx
 }
@@ -104,9 +120,9 @@ async function bootProductionShape(fixture) {
 /** The route serves the model this plugin described, with its real metadata. */
 async function assertServesDescribedModel(ctx) {
   const listed = (await ctx.llm.listModels('opencode-go')).map(({ id }) => id)
-  assert.ok(listed.includes('muse-ember-1.1-free'), `listed models were ${listed.join(', ')}`)
-  const info = await ctx.llm.resolveModelInfo('opencode-go', 'muse-ember-1.1-free')
-  assert.equal(info.name, 'Muse Ember 1.1 Free')
+  assert.ok(listed.includes('muse-ember-1.2-free'), `listed models were ${listed.join(', ')}`)
+  const info = await ctx.llm.resolveModelInfo('opencode-go', 'muse-ember-1.2-free')
+  assert.equal(info.name, 'Muse Ember 1.2 Free')
   assert.equal(info.context.contextWindow, 1_048_576)
   assert.deepEqual(info.inputModalities, ['text', 'image'])
   assert.ok(info.reasoning?.efforts.some(({ id }) => id === 'high'), 'reasoning levels came from the descriptor')
@@ -122,8 +138,8 @@ test('the real seam refuses the model while the plugin is absent', { skip: modul
 
   assert.deepEqual(await ctx.llm.listModels('opencode-go'), [], 'the route serves no model it cannot resolve')
   await assert.rejects(
-    () => ctx.llm.resolveModelInfo('opencode-go', 'muse-ember-1.1-free'),
-    /needs an api/,
+    () => ctx.llm.resolveModelInfo('opencode-go', 'muse-ember-1.2-free'),
+    /cannot serve model/,
   )
 })
 

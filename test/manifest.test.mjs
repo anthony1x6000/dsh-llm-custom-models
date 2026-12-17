@@ -28,8 +28,8 @@ test('the manifest states the DSH runtime it is built for', () => {
   // The plugin manager blocks an install when engines.dsh rejects the runtime;
   // without a range it silently installs where activation ordering changed.
   const manifest = JSON.parse(read('package.json'))
-  assert.equal(manifest.engines.dsh, '>=0.2.2-rc.5 <0.3.0')
-  assert.equal(typeof manifest.engines.node, 'string')
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.2')
+  assert.equal(manifest.engines.node, '^24.22.3 || >=26.13.1')
 })
 
 test('the patch inserts the plugin row and gates llm-pi-ai on its service', () => {
@@ -78,9 +78,9 @@ test('the declared runtime range accepts this Harness and rejects the next minor
     pathToFileURL(join(process.env.DSH_INSTALL_DIR, '..', 'dsh-app-boot', 'lib', 'index.js')).href
   )
   const manifest = JSON.parse(read('package.json'))
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.2-rc.5'), undefined, 'the current runtime is accepted')
+  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.3.0-rc.2'), undefined, 'the current runtime is accepted')
   assert.deepEqual(
-    evaluatePluginCompatibility({ ...manifest, engines: { ...manifest.engines } }, {}, '0.3.0')?.requirements,
-    { 'engines.dsh': '>=0.2.2-rc.5 <0.3.0' },
+    evaluatePluginCompatibility({ ...manifest, engines: { ...manifest.engines } }, {}, '0.4.0-rc.1')?.requirements,
+    { 'engines.dsh': '^0.3.0-rc.2' },
   )
 })
