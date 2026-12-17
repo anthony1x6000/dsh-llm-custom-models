@@ -58,14 +58,32 @@ test('an undescribed model is refused exactly as reported', { skip: root === und
   const { resolveRouteModels } = await loadInstalledResolver()
   await loadPiAi()
   assert.throws(
-    () => resolveRouteModels(request({ models: [{ id: 'muse-ember-1.1-free' }] })),
+    () => resolveRouteModels(request({ models: [{ id: 'muse-ember-1.2-free' }] })),
     (error) => {
-      assert.match(error.message, /llm-pi-ai: provider "opencode-go" model "muse-ember-1.1-free" needs an api/)
-      assert.match(error.message, /set the route's api/)
+      assert.match(error.message, /llm-pi-ai: provider "opencode-go" cannot serve model "muse-ember-1.2-free"/)
+      assert.match(error.message, /add the model through a custom model API/)
       return true
     },
   )
 })
+
+/** A model newer than the installed pi-ai catalog, described the way a user would add it. */
+const DESCRIBED_CONFIG = {
+  builtins: false,
+  providers: {
+    'opencode-go': {
+      api: 'openai-responses',
+      baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+      input: ['text', 'image'],
+      reasoning: true,
+      thinkingLevelMap: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+      compat: { sessionAffinityFormat: 'openai-nosession' },
+      contextWindow: 1_048_576,
+      maxTokens: 270_000,
+      models: { 'muse-ember-1.2-free': { name: 'Muse Ember 1.2 Free' } },
+    },
+  },
+}
 
 test('describing the model makes the real resolver serve it on the same route', { skip: root === undefined && 'DSH_INSTALL_DIR is not set' }, async () => {
   const { resolveRouteModels } = await loadInstalledResolver()
@@ -74,13 +92,13 @@ test('describing the model makes the real resolver serve it on the same route', 
     providerIds: () => ['opencode-go'],
     models: (provider) => all.getBuiltinModels(provider),
   }
-  const plan = planAdditions({ config: {}, installed })
+  const plan = planAdditions({ config: DESCRIBED_CONFIG, installed })
   assert.deepEqual(plan.errors, [])
   injectAdditions(models, plan)
 
-  const resolved = resolveRouteModels(request({ models: [{ id: 'muse-ember-1.1-free' }] }))
+  const resolved = resolveRouteModels(request({ models: [{ id: 'muse-ember-1.2-free' }] }))
   const muse = resolved.models[0]
-  assert.equal(muse.id, 'muse-ember-1.1-free')
+  assert.equal(muse.id, 'muse-ember-1.2-free')
   assert.equal(muse.provider, 'opencode-go')
   assert.equal(muse.api, 'openai-responses')
   assert.equal(muse.baseUrl, 'https://opencode.ai/inference/go/openai/v1')
@@ -101,7 +119,9 @@ test('the served catalog keeps its own models after the addition', { skip: root 
   const flash = resolved.models.find(({ id }) => id === 'deepseek-v4.1-flash')
   assert.ok(flash, 'the route still serves its installed models')
   assert.equal(flash.api, 'openai-completions', 'an addition must not repoint the route protocol')
-  assert.ok(all.getBuiltinModels('opencode-go').some(({ id }) => id === 'muse-ember-1.1-free'))
+  const builtin = all.getBuiltinModels('opencode-go').find(({ id }) => id === 'muse-ember-1.1-free')
+  assert.ok(builtin, 'the installed catalog ships the former builtin gap itself')
+  assert.equal(builtin.api, 'openai-responses')
 })
 
 test('a second pass skips what the catalog already describes', { skip: root === undefined && 'DSH_INSTALL_DIR is not set' }, async () => {
@@ -134,7 +154,7 @@ test('the installed resolver reports deferred diagnostics instead of throwing', 
   await loadPiAi()
   const deferred = resolveRouteModels(request({ models: [{ id: 'undescribed-model' }] }), 'deferred')
   assert.equal(deferred.models.length, 0)
-  assert.match([...deferred.modelErrors.values()][0], /needs an api/)
+  assert.match([...deferred.modelErrors.values()][0], /cannot serve model "undescribed-model"/)
 })
 
 test('an override that restates one capacity keeps the installed protocol', { skip: root === undefined && 'DSH_INSTALL_DIR is not set' }, async () => {
